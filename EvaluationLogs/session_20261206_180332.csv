@@ -1,0 +1,4 @@
+session,timestamp,match,mode,round,winner,duration_s,dmg_to_enemy,dmg_to_player,player_hp_left,enemy_hp_left,p_light,p_heavy,p_blocks,p_dodges,p_hits_landed,p_hits_blocked_by_enemy,e_light,e_heavy,e_blocks,e_reactive_blocks,e_waits,e_hits_landed,e_hits_blocked_by_player,e_hits_dodged_by_player,detected_style,enemy_counter
+session_20261206_180332,2026-12-06 18:03:32,1,Adaptive,1,player,25.5,102,88,12,0,9,2,7,0,6,5,4,4,3,5,0,4,3,0,"Defensive (blocks a lot)","Using guard-breaking heavy attacks"
+session_20261206_180332,2026-12-06 18:09:45,1,Adaptive,2,enemy,367.5,0,105,0,100,0,0,0,0,0,0,3,3,2,0,2,6,0,0,"Defensive (blocks a lot)","Using guard-breaking heavy attacks"
+session_20261206_180332,2026-12-06 18:10:16,1,Adaptive,3,enemy,25.1,0,100,0,100,0,0,0,0,0,0,5,2,1,0,1,7,0,0,"Defensive (blocks a lot)","Using guard-breaking heavy attacks"

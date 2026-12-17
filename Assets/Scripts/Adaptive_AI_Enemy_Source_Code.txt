@@ -1,0 +1,741 @@
+﻿==================================================
+FILE: CameraFollow.cs
+==================================================
+
+using UnityEngine;
+
+public class CameraFollow : MonoBehaviour
+{
+    public Transform target;
+
+    [Header("Camera Settings")]
+    public float distance = 5f;
+    public float height = 2f;
+    public float mouseSensitivity = 1f;
+    public float smoothSpeed = 10f;
+
+    private float yaw;
+    private float pitch = 15f;
+
+    void Start()
+    {
+        if (target == null) return;
+
+        yaw = target.eulerAngles.y;
+
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
+    void LateUpdate()
+    {
+        if (target == null) return;
+
+        float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
+        float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
+
+        yaw += mouseX;
+        pitch -= mouseY;
+
+        pitch = Mathf.Clamp(pitch, -30f, 45f);
+
+        Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
+
+        Vector3 focusPoint = target.position + Vector3.up * height;
+
+        Vector3 desiredPosition =
+            focusPoint - rotation * Vector3.forward * distance;
+
+        transform.position = Vector3.Lerp(
+            transform.position,
+            desiredPosition,
+            smoothSpeed * Time.deltaTime
+        );
+
+        transform.rotation = rotation;
+
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        if (Input.GetMouseButtonDown(0) &&
+            Cursor.lockState == CursorLockMode.None)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+    }
+}
+
+
+==================================================
+FILE: EnemyAwareness.cs
+==================================================
+using UnityEngine;
+
+public class EnemyAwareness : MonoBehaviour
+{
+    public bool playerDetected = false;
+    public Transform player;
+
+    private void OnTriggerEnter(Collider other)
+    {
+        if (other.CompareTag("Player"))
+        {
+            playerDetected = true;
+            player = other.transform;
+
+            Debug.Log("Player entered enemy awareness area");
+        }
+    }
+
+    private void OnTriggerExit(Collider other)
+    {
+        if (other.CompareTag("Player"))
+        {
+            playerDetected = false;
+            player = null;
+
+            Debug.Log("Player left enemy awareness area");
+        }
+    }
+}
+
+==================================================
+FILE: EnemyChase.cs
+==================================================
+using UnityEngine;
+
+public class EnemyChase : MonoBehaviour
+{
+    public Transform player; // drag Player here in Inspector
+    public float moveSpeed = 3.5f; // keep slightly slower than player for now
+
+    void Update()
+    {
+        if (player == null) return;
+
+        Vector3 direction = (player.position - transform.position);
+        direction.y = 0f; // stay on the ground plane
+        direction = direction.normalized;
+
+        transform.Translate(direction * moveSpeed * Time.deltaTime, Space.World);
+    }
+}
+
+==================================================
+FILE: EnemyCombat.cs
+==================================================
+
+using UnityEngine;
+
+public class EnemyCombat : MonoBehaviour
+{
+    public EnemyAwareness awareness;
+    public Transform attackPoint;
+    public LayerMask playerLayer;
+
+    public float attackRange = 1.5f;
+
+    public float normalAttackDamage = 10f;
+    public float normalAttackCooldown = 1f;
+
+    public float heavyAttackDamage = 25f;
+    public float heavyAttackCooldown = 2f;
+
+    public bool isBlocking = false;
+
+    public Animator animator;
+
+    private float nextActionTime = 0f;
+
+    void Awake()
+    {
+        if (animator == null)
+            animator = GetComponentInChildren<Animator>();
+    }
+
+    void Update()
+    {
+        if (awareness == null)
+            return;
+
+        if (!awareness.playerDetected)
+        {
+            isBlocking = false;
+            UpdateBlockAnimation();
+            return;
+        }
+
+        if (Time.time >= nextActionTime)
+        {
+            MakeDecision();
+        }
+    }
+
+    void MakeDecision()
+    {
+        Collider[] players = Physics.OverlapSphere(
+            attackPoint.position,
+            attackRange,
+            playerLayer
+        );
+
+        if (players.Length == 0)
+        {
+            isBlocking = false;
+            UpdateBlockAnimation();
+            return;
+        }
+
+        Health playerHealth =
+            players[0].GetComponent<Health>();
+
+        if (playerHealth == null)
+            return;
+
+        float choice = Random.value;
+
+        // 60% Normal Attack
+        if (choice < 0.6f)
+        {
+            isBlocking = false;
+            UpdateBlockAnimation();
+            NormalAttack(playerHealth);
+        }
+
+        // 25% Heavy Attack
+        else if (choice < 0.85f)
+        {
+            isBlocking = false;
+            UpdateBlockAnimation();
+            HeavyAttack(playerHealth);
+        }
+
+        // 15% Block
+        else
+        {
+            Block();
+        }
+    }
+
+    void NormalAttack(Health playerHealth)
+    {
+        if (animator != null)
+            animator.SetTrigger("NormalAttack");
+
+        playerHealth.TakeDamage(normalAttackDamage);
+
+        Debug.Log("Enemy used Normal Attack");
+
+        nextActionTime =
+            Time.time + normalAttackCooldown;
+    }
+
+    void HeavyAttack(Health playerHealth)
+    {
+        if (animator != null)
+            animator.SetTrigger("HeavyAttack");
+
+        playerHealth.TakeDamage(heavyAttackDamage);
+
+        Debug.Log("Enemy used Heavy Attack");
+
+        nextActionTime =
+            Time.time + heavyAttackCooldown;
+    }
+
+    void Block()
+    {
+        isBlocking = true;
+
+        UpdateBlockAnimation();
+
+        Debug.Log("Enemy is Blocking");
+
+        nextActionTime = Time.time + 1f;
+    }
+
+    void UpdateBlockAnimation()
+    {
+        if (animator != null)
+            animator.SetBool("Block", isBlocking);
+    }
+}
+
+
+==================================================
+FILE: EnemyController.cs
+==================================================
+using UnityEngine;
+
+public class EnemyController : MonoBehaviour
+{
+    public EnemyAwareness awareness;
+
+    public float rotationSpeed = 8f;
+
+    void Update()
+    {
+        // Do nothing until player enters awareness area
+        if (!awareness.playerDetected || awareness.player == null)
+            return;
+
+        FacePlayer();
+    }
+
+    void FacePlayer()
+    {
+        Vector3 direction =
+            awareness.player.position - transform.position;
+
+        direction.y = 0f;
+
+        if (direction != Vector3.zero)
+        {
+            Quaternion targetRotation =
+                Quaternion.LookRotation(direction);
+
+            transform.rotation = Quaternion.Slerp(
+                transform.rotation,
+                targetRotation,
+                rotationSpeed * Time.deltaTime
+            );
+        }
+    }
+}
+
+==================================================
+FILE: GameManager.cs
+==================================================
+using UnityEngine;
+using TMPro;
+using System.Collections;
+
+public class GameManager : MonoBehaviour
+{
+    public Health playerHealth;
+    public Health enemyHealth;
+
+    public Transform player;
+    public Transform enemy;
+
+    public TMP_Text playerHealthText;
+    public TMP_Text enemyHealthText;
+    public TMP_Text roundText;
+    public TMP_Text resultText;
+
+    private Vector3 playerStartPosition;
+    private Vector3 enemyStartPosition;
+
+    private int roundNumber = 1;
+    private bool roundOver = false;
+
+    void Start()
+    {
+        playerStartPosition = player.position;
+        enemyStartPosition = enemy.position;
+
+        resultText.text = "";
+
+        UpdateUI();
+    }
+
+    void Update()
+    {
+        UpdateUI();
+
+        if (roundOver)
+            return;
+
+        if (playerHealth.GetCurrentHealth() <= 0)
+        {
+            EndRound("ENEMY WINS!");
+        }
+        else if (enemyHealth.GetCurrentHealth() <= 0)
+        {
+            EndRound("PLAYER WINS!");
+        }
+    }
+
+    void EndRound(string result)
+    {
+        roundOver = true;
+
+        resultText.text = result;
+
+        StartCoroutine(StartNextRound());
+    }
+
+    IEnumerator StartNextRound()
+    {
+        yield return new WaitForSeconds(3f);
+
+        roundNumber++;
+
+        playerHealth.ResetHealth();
+        enemyHealth.ResetHealth();
+
+        player.position = playerStartPosition;
+        enemy.position = enemyStartPosition;
+
+        resultText.text = "";
+
+        roundOver = false;
+    }
+
+    void UpdateUI()
+    {
+        playerHealthText.text =
+            "Player HP: " +
+            Mathf.RoundToInt(playerHealth.GetCurrentHealth());
+
+        enemyHealthText.text =
+            "Enemy HP: " +
+            Mathf.RoundToInt(enemyHealth.GetCurrentHealth());
+
+        roundText.text =
+            "Round: " + roundNumber;
+    }
+}
+
+==================================================
+FILE: Health.cs
+==================================================
+using UnityEngine;
+
+public class Health : MonoBehaviour
+{
+    public float maxHealth = 100f;
+
+    private float currentHealth;
+
+    void Start()
+    {
+        currentHealth = maxHealth;
+    }
+
+    public void TakeDamage(float damage)
+    {
+        // Is this the Player?
+        PlayerCombat playerCombat = GetComponent<PlayerCombat>();
+
+        if (playerCombat != null && playerCombat.isBlocking)
+        {
+            damage *= 0.3f;
+        }
+
+        // Is this the Enemy?
+        EnemyCombat enemyCombat = GetComponent<EnemyCombat>();
+
+        if (enemyCombat != null && enemyCombat.isBlocking)
+        {
+            damage *= 0.3f;
+        }
+
+        currentHealth -= damage;
+
+        if (currentHealth <= 0)
+        {
+            currentHealth = 0;
+            Die();
+        }
+
+        Debug.Log(
+            gameObject.name + " HP: " + currentHealth
+        );
+    }
+
+    void Die()
+    {
+        Debug.Log(gameObject.name + " died");
+    }
+
+    public float GetCurrentHealth()
+    {
+        return currentHealth;
+    }
+
+    public void ResetHealth()
+    {
+        currentHealth = maxHealth;
+    }
+}
+
+==================================================
+FILE: PlayerCombat.cs
+==================================================
+
+using UnityEngine;
+
+public class PlayerCombat : MonoBehaviour
+{
+    public Transform attackPoint;
+    public LayerMask enemyLayer;
+
+    public float attackRange = 2f;
+
+    public float normalAttackDamage = 10f;
+    public float normalAttackCooldown = 0.7f;
+
+    public float heavyAttackDamage = 25f;
+    public float heavyAttackCooldown = 1.5f;
+
+    public Animator animator;
+
+    private float nextAttackTime = 0f;
+
+    public bool isBlocking = false;
+
+    void Awake()
+    {
+        if (animator == null)
+            animator = GetComponentInChildren<Animator>();
+    }
+
+    void Update()
+    {
+        // BLOCK
+        isBlocking = Input.GetKey(KeyCode.E);
+
+        if (animator != null)
+            animator.SetBool("Block", isBlocking);
+
+        // Cannot attack while blocking
+        if (isBlocking)
+            return;
+
+        // NORMAL ATTACK
+        if (Input.GetMouseButtonDown(0) &&
+            Time.time >= nextAttackTime)
+        {
+            NormalAttack();
+
+            nextAttackTime =
+                Time.time + normalAttackCooldown;
+        }
+
+        // HEAVY ATTACK
+        if (Input.GetMouseButtonDown(1) &&
+            Time.time >= nextAttackTime)
+        {
+            HeavyAttack();
+
+            nextAttackTime =
+                Time.time + heavyAttackCooldown;
+        }
+    }
+
+    void NormalAttack()
+    {
+        if (animator != null)
+            animator.SetTrigger("NormalAttack");
+
+        Debug.Log("Player used Normal Attack");
+
+        DamageEnemy(normalAttackDamage);
+    }
+
+    void HeavyAttack()
+    {
+        if (animator != null)
+            animator.SetTrigger("HeavyAttack");
+
+        Debug.Log("Player used Heavy Attack");
+
+        DamageEnemy(heavyAttackDamage);
+    }
+
+    void DamageEnemy(float damage)
+    {
+        Collider[] enemies = Physics.OverlapSphere(
+            attackPoint.position,
+            attackRange,
+            enemyLayer
+        );
+
+        foreach (Collider enemy in enemies)
+        {
+            Health enemyHealth =
+                enemy.GetComponent<Health>();
+
+            if (enemyHealth != null)
+            {
+                enemyHealth.TakeDamage(damage);
+            }
+        }
+    }
+}
+
+
+==================================================
+FILE: PlayerController.cs
+==================================================
+
+using UnityEngine;
+using System.Collections;
+
+public class PlayerController : MonoBehaviour
+{
+    [Header("Movement")]
+    public float moveSpeed = 5f;
+    public float rotationSpeed = 10f;
+    public Transform cameraTransform;
+
+    [Header("Dodge")]
+    public float dodgeDistance = 3f;
+    public float dodgeCooldown = 1f;
+    public float dodgeDuration = 0.35f;
+
+    [Header("Animation")]
+    public Animator animator;
+
+    private float nextDodgeTime = 0f;
+    private bool isDodging = false;
+
+    private PlayerCombat playerCombat;
+
+    void Awake()
+    {
+        if (animator == null)
+            animator = GetComponentInChildren<Animator>();
+
+        playerCombat = GetComponent<PlayerCombat>();
+
+        if (cameraTransform == null && Camera.main != null)
+            cameraTransform = Camera.main.transform;
+    }
+
+    void Update()
+    {
+        float h = Input.GetAxisRaw("Horizontal");
+        float v = Input.GetAxisRaw("Vertical");
+
+        Vector3 input = new Vector3(h, 0f, v).normalized;
+        Vector3 move = input;
+
+        // Convert input into camera-relative movement.
+        if (cameraTransform != null)
+        {
+            Vector3 forward = cameraTransform.forward;
+            Vector3 right = cameraTransform.right;
+
+            forward.y = 0f;
+            right.y = 0f;
+
+            forward.Normalize();
+            right.Normalize();
+
+            move = (forward * v + right * h).normalized;
+        }
+
+        bool isAttacking = false;
+
+        if (animator != null)
+        {
+            AnimatorStateInfo state =
+                animator.GetCurrentAnimatorStateInfo(0);
+
+            isAttacking =
+                IsAttackState(state);
+
+            if (animator.IsInTransition(0))
+            {
+                AnimatorStateInfo next =
+                    animator.GetNextAnimatorStateInfo(0);
+
+                isAttacking |= IsAttackState(next);
+            }
+        }
+
+        bool isBlocking =
+            playerCombat != null && playerCombat.isBlocking;
+
+        if (isAttacking || isDodging || isBlocking)
+            move = Vector3.zero;
+
+        if (animator != null)
+            animator.SetFloat("Speed", move.magnitude);
+
+        if (!isDodging)
+        {
+            transform.Translate(
+                move * moveSpeed * Time.deltaTime,
+                Space.World
+            );
+
+            if (move.sqrMagnitude > 0.001f)
+            {
+                Quaternion targetRotation =
+                    Quaternion.LookRotation(move);
+
+                transform.rotation = Quaternion.Slerp(
+                    transform.rotation,
+                    targetRotation,
+                    rotationSpeed * Time.deltaTime
+                );
+            }
+        }
+
+        if (Input.GetKeyDown(KeyCode.Space) &&
+            Time.time >= nextDodgeTime &&
+            !isDodging &&
+            !isAttacking &&
+            !isBlocking &&
+            move.sqrMagnitude > 0.001f)
+        {
+            StartCoroutine(Dodge(move));
+
+            nextDodgeTime = Time.time + dodgeCooldown;
+        }
+    }
+
+    bool IsAttackState(AnimatorStateInfo state)
+    {
+        return state.IsName("Normal Attack") ||
+               state.IsName("Heavy Attack") ||
+               state.IsName("NormalAttack") ||
+               state.IsName("HeavyAttack");
+    }
+
+    IEnumerator Dodge(Vector3 direction)
+    {
+        isDodging = true;
+
+        if (animator != null)
+            animator.SetTrigger("Dodge");
+
+        Vector3 startPosition = transform.position;
+        Vector3 targetPosition =
+            startPosition + direction * dodgeDistance;
+
+        float elapsed = 0f;
+
+        while (elapsed < dodgeDuration)
+        {
+            elapsed += Time.deltaTime;
+
+            float t = Mathf.Clamp01(
+                elapsed / dodgeDuration
+            );
+
+            transform.position = Vector3.Lerp(
+                startPosition,
+                targetPosition,
+                t
+            );
+
+            yield return null;
+        }
+
+        transform.position = targetPosition;
+
+        isDodging = false;
+
+        Debug.Log("Player Dodged");
+    }
+}
+
+

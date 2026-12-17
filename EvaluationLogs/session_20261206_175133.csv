@@ -1,0 +1,5 @@
+session,timestamp,match,mode,round,winner,duration_s,dmg_to_enemy,dmg_to_player,player_hp_left,enemy_hp_left,p_light,p_heavy,p_blocks,p_dodges,p_hits_landed,p_hits_blocked_by_enemy,e_light,e_heavy,e_blocks,e_reactive_blocks,e_waits,e_hits_landed,e_hits_blocked_by_player,e_hits_dodged_by_player,detected_style,enemy_counter
+session_20261206_175133,2026-12-06 17:51:33,1,Classic,1,enemy,32.3,36,105,0,64,5,0,1,0,3,2,4,3,3,1,0,6,1,0,"Aggressive (spams attacks)","Blocking more often"
+session_20261206_175133,2026-12-06 17:52:53,2,Classic,1,enemy,61.6,0,105,0,100,0,0,0,3,0,0,10,2,3,0,3,9,0,0,"Observing...","Default behaviour"
+session_20261206_175133,2026-12-06 17:54:12,3,Classic,1,enemy,48.1,0,100,0,100,0,0,0,1,0,0,5,2,0,0,1,7,0,0,"Observing...","Default behaviour"
+session_20261206_175133,2026-12-06 17:54:42,4,Classic,1,enemy,20.8,30,105,0,70,3,0,0,0,3,0,4,3,1,1,0,6,0,0,"Observing...","Default behaviour"

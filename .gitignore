@@ -73,3 +73,14 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Unity Version Control (Plastic) workspace files
+.plastic/
+
+# Python backend
+Backend/.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+Backend/*.db
+Backend/models/player_*.onnx

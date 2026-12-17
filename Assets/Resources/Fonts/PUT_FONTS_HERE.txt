@@ -1,0 +1,4 @@
+Put two font files here (exact names):
+  Cinzel.ttf  - titles/buttons (Google Fonts: Cinzel, use static/Cinzel-Bold.ttf, rename)
+  Inter.ttf   - body text   (Google Fonts: Inter, use static/Inter_24pt-Regular.ttf or Inter-Regular.ttf, rename)
+If missing, the game uses the default TextMeshPro font.
